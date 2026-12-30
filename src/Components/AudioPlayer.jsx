@@ -49,6 +49,10 @@ function AudioPlayer({
   const [ytPlayer, setYtPlayer] = useState(null);
   const audioRef = useRef(null);
   const volumeRef = useRef(volume);
+  // The YouTube player is built once and keeps its original event handlers, so
+  // they must read the latest props from here instead of closing over them.
+  const latestRef = useRef({});
+  latestRef.current = { isAudio: !!station.audio, onPlaying, onStationError };
   const lastSaveRef = useRef(0);
   const lastSecRef = useRef(-1);
 
@@ -138,9 +142,12 @@ function AudioPlayer({
             setYtPlayer(event.target);
           },
           onStateChange: (e) => {
-            if (e.data === window.YT.PlayerState.PLAYING) onPlaying && onPlaying();
+            if (e.data === window.YT.PlayerState.PLAYING) latestRef.current.onPlaying?.();
           },
-          onError: () => onStationError && onStationError(),
+          onError: () => {
+            // Ignore the idle YouTube player while an <audio> station is active.
+            if (!latestRef.current.isAudio) latestRef.current.onStationError?.();
+          },
         },
       });
     };

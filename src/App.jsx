@@ -40,6 +40,7 @@ function App() {
   // Transient "stream unavailable" notice + consecutive-error guard.
   const [streamError, setStreamError] = useState(null);
   const errorCountRef = useRef(0);
+  const skipTimerRef = useRef(null);
 
   // Background selection (lifted here so the <video> is rendered declaratively
   // by React — otherwise re-renders would reset DOM changes and hide it).
@@ -164,7 +165,14 @@ function App() {
     }
   }, [bgUrl, bgIsVideo]);
 
+  // Drop the error notice and any auto-skip still waiting to fire.
+  const clearStreamError = () => {
+    clearTimeout(skipTimerRef.current);
+    setStreamError(null);
+  };
+
   const handleStationChange = (newStation) => {
+    clearStreamError();
     setCurrentStation(newStation);
     setIsPlaying(true);
     localStorage.setItem("lastStation", JSON.stringify(newStation));
@@ -225,10 +233,11 @@ function App() {
   // Called by the player when a (YouTube) stream fails to load. Surface a
   // notice and auto-skip to the next station, capped to avoid infinite skips.
   const onStationError = () => {
+    clearTimeout(skipTimerRef.current);
     if (errorCountRef.current < 3) {
       errorCountRef.current += 1;
       setStreamError("Stream unavailable — skipping…");
-      setTimeout(() => changeStation("next"), 1500);
+      skipTimerRef.current = setTimeout(() => changeStation("next"), 1500);
     } else {
       setStreamError("Stream unavailable — try another station");
     }
@@ -237,7 +246,7 @@ function App() {
   // Called when playback actually starts; clears any error state.
   const onPlaying = () => {
     errorCountRef.current = 0;
-    if (streamError) setStreamError(null);
+    clearStreamError();
   };
 
   const toggleFavorite = (station) => {
